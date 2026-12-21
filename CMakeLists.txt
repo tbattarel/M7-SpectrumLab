@@ -21,12 +21,29 @@ endif()
 # Set the project name
 set(CMAKE_PROJECT_NAME M7-SpectrumLab)
 
+# Resolve firmware version from -DFW_VERSION or VERSION file
+if(NOT DEFINED FW_VERSION)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+        file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" FW_VERSION LIMIT_COUNT 1)
+        string(STRIP "${FW_VERSION}" FW_VERSION)
+    else()
+        set(FW_VERSION "0.1.0")
+    endif()
+endif()
+if(FW_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
+    set(FW_VERSION_MAJOR "${CMAKE_MATCH_1}")
+    set(FW_VERSION_MINOR "${CMAKE_MATCH_2}")
+    set(FW_VERSION_PATCH "${CMAKE_MATCH_3}")
+else()
+    message(FATAL_ERROR "Invalid FW_VERSION '${FW_VERSION}', expected X.Y.Z")
+endif()
+
 # Enable compile command to ease indexing with e.g. clangd
 set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 
 # Core project settings
-project(${CMAKE_PROJECT_NAME})
-message("Build type: " ${CMAKE_BUILD_TYPE})
+project(${CMAKE_PROJECT_NAME} VERSION ${FW_VERSION})
+message("Build type: ${CMAKE_BUILD_TYPE} (v${FW_VERSION})")
 
 # Enable CMake support for ASM and C languages
 enable_language(C ASM)
@@ -54,6 +71,10 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
 
 # Add project symbols (macros)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
+    FW_VERSION="${FW_VERSION}"
+    FW_VERSION_MAJOR=${FW_VERSION_MAJOR}
+    FW_VERSION_MINOR=${FW_VERSION_MINOR}
+    FW_VERSION_PATCH=${FW_VERSION_PATCH}
     # Add user defined symbols
 )
 
