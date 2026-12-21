@@ -1,0 +1,28 @@
+# Build artifacts
+build/
+cmake-build-*/
+*.elf
+*.hex
+*.bin
+*.map
+*.o
+*.obj
+*.d
+*.su
+*.cyclo
+*.lst
+
+# IDE & CubeMX local caches
+.idea/
+.vscode/
+.mxproject
+
+# Python (future PC application)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS files
+.DS_Store
+Thumbs.db
