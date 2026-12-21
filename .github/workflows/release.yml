@@ -1,0 +1,172 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump mode (auto checks VERSION file then commits)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build & Publish Firmware Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release version (SemVer)
+        id: version
+        env:
+          BUMP_MODE: ${{ inputs.bump || 'auto' }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess, sys
+
+          def run(cmd):
+              return subprocess.check_output(cmd, text=True).strip()
+
+          def parse_ver(v):
+              m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", v.strip())
+              if not m:
+                  raise ValueError(f"Invalid version: {v!r}")
+              return tuple(int(x) for x in m.groups())
+
+          bump_mode = os.environ.get("BUMP_MODE", "auto")
+
+          # Read VERSION file if present
+          file_ver = None
+          if os.path.exists("VERSION"):
+              with open("VERSION", "r", encoding="utf-8") as f:
+                  file_ver = parse_ver(f.read().strip())
+
+          # Find latest semver tag vX.Y.Z
+          tags = [
+              t for t in run(["git", "tag", "-l", "v*", "--sort=-v:refname"]).splitlines()
+              if re.fullmatch(r"v\d+\.\d+\.\d+", t.strip())
+          ]
+          latest_tag = tags[0] if tags else None
+
+          if latest_tag is None:
+              next_ver = file_ver if file_ver else (0, 1, 0)
+          else:
+              cur = parse_ver(latest_tag)
+              if bump_mode == "auto" and file_ver and file_ver > cur:
+                  next_ver = file_ver
+              else:
+                  if bump_mode == "auto":
+                      log = run(["git", "log", f"{latest_tag}..HEAD", "--pretty=format:%s%n%b"])
+                      if re.search(r"(BREAKING CHANGE|^[a-z]+(\([^)]+\))?!:|#major)", log, re.M):
+                          bump = "major"
+                      elif re.search(r"(^feat(\([^)]+\))?:|#minor)", log, re.M):
+                          bump = "minor"
+                      else:
+                          bump = "patch"
+                  else:
+                      bump = bump_mode
+
+                  if bump == "major":
+                      next_ver = (cur[0] + 1, 0, 0)
+                  elif bump == "minor":
+                      next_ver = (cur[0], cur[1] + 1, 0)
+                  else:
+                      next_ver = (cur[0], cur[1], cur[2] + 1)
+
+          version_str = f"{next_ver[0]}.{next_ver[1]}.{next_ver[2]}"
+          tag_str = f"v{version_str}"
+
+          existing = run(["git", "tag", "-l", tag_str])
+          if existing == tag_str:
+              print(f"Tag {tag_str} already exists!", file=sys.stderr)
+              sys.exit(1)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"version={version_str}\n")
+              out.write(f"tag={tag_str}\n")
+              out.write(f"prev_tag={latest_tag or ''}\n")
+
+          print(f"Resolved release version: {tag_str} (previous: {latest_tag or 'none'})")
+          PY
+
+      - name: Install ARM toolchain and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-none-eabi \
+            binutils-arm-none-eabi \
+            libnewlib-arm-none-eabi \
+            cmake \
+            ninja-build
+
+      - name: Build Debug & Release firmware (v${{ steps.version.outputs.version }})
+        run: |
+          cmake --preset Debug -DFW_VERSION=${{ steps.version.outputs.version }}
+          cmake --build --preset Debug
+          cmake --preset Release -DFW_VERSION=${{ steps.version.outputs.version }}
+          cmake --build --preset Release
+
+      - name: Package release assets and checksums
+        run: |
+          VER="${{ steps.version.outputs.version }}"
+          mkdir -p dist
+          for cfg in Debug Release; do
+            for ext in elf hex bin; do
+              cp "build/${cfg}/M7-SpectrumLab.${ext}" "dist/M7-SpectrumLab-v${VER}-${cfg}.${ext}"
+            done
+          done
+          (cd dist && sha256sum * > "M7-SpectrumLab-v${VER}-SHA256SUMS.txt")
+
+          {
+            echo "## Firmware M7-SpectrumLab v${VER}"
+            echo ""
+            echo "### Memory Footprint"
+            echo '```'
+            arm-none-eabi-size build/Debug/M7-SpectrumLab.elf
+            arm-none-eabi-size build/Release/M7-SpectrumLab.elf
+            echo '```'
+            echo ""
+          } > release_notes.md
+
+      - name: Generate changelog & create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PREV_TAG: ${{ steps.version.outputs.prev_tag }}
+        run: |
+          if [ -n "$PREV_TAG" ]; then
+            gh api "repos/${{ github.repository }}/releases/generate-notes" \
+              -f tag_name="$TAG" \
+              -f target_commitish="${{ github.sha }}" \
+              -f previous_tag_name="$PREV_TAG" \
+              --jq '.body' >> release_notes.md
+          else
+            gh api "repos/${{ github.repository }}/releases/generate-notes" \
+              -f tag_name="$TAG" \
+              -f target_commitish="${{ github.sha }}" \
+              --jq '.body' >> release_notes.md
+          fi
+
+          gh release create "$TAG" dist/* \
+            --target "${{ github.sha }}" \
+            --title "M7-SpectrumLab $TAG" \
+            --notes-file release_notes.md

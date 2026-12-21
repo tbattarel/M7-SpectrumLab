@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - dev
+      - "feat/**"
+      - "fix/**"
+      - "ci/**"
+      - "docs/**"
+  pull_request:
+    branches:
+      - dev
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.preset }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [Debug, Release]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ARM toolchain and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-none-eabi \
+            binutils-arm-none-eabi \
+            libnewlib-arm-none-eabi \
+            cmake \
+            ninja-build
+
+      - name: Configure CMake (${{ matrix.preset }})
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: Build firmware (${{ matrix.preset }})
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Verify outputs and report memory footprint
+        run: |
+          ELF="build/${{ matrix.preset }}/M7-SpectrumLab.elf"
+          HEX="build/${{ matrix.preset }}/M7-SpectrumLab.hex"
+          BIN="build/${{ matrix.preset }}/M7-SpectrumLab.bin"
+          test -f "$ELF" -a -f "$HEX" -a -f "$BIN"
+          {
+            echo "### Memory usage (${{ matrix.preset }})"
+            echo '```'
+            arm-none-eabi-size "$ELF"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build artifacts (${{ matrix.preset }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: M7-SpectrumLab-${{ matrix.preset }}
+          path: |
+            build/${{ matrix.preset }}/M7-SpectrumLab.elf
+            build/${{ matrix.preset }}/M7-SpectrumLab.hex
+            build/${{ matrix.preset }}/M7-SpectrumLab.bin
+            build/${{ matrix.preset }}/M7-SpectrumLab.map
+          retention-days: 14
