@@ -26,3 +26,22 @@ venv/
 # OS files
 .DS_Store
 Thumbs.db
+
+# KiCad (ignore caches, backups, local state; keep .kicad_pro/.kicad_sch/.kicad_pcb/libs)
+*.kicad_prl
+*-backups/
+.history/
+*.bak
+*.bck
+*.kicad_sch-bak
+*.kicad_pcb-bak
+*.lck
+~*
+_autosave-*
+fp-info-cache
+*.net
+*.dsn
+*.ses
+*.000
+*.tmp
+

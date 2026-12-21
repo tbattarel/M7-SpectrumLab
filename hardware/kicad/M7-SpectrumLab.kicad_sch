@@ -1,0 +1,19 @@
+(kicad_sch
+	(version 20250114)
+	(generator "eeschema")
+	(generator_version "9.0")
+	(uuid "8a1c6f3e-4d12-4c9a-9b2e-7e8c12a40001")
+	(paper "A4")
+	(title_block
+		(title "M7-SpectrumLab - Blueprint de cablage")
+		(rev "0.1")
+		(comment 1 "NUCLEO-H7B3ZI + 2x CC1101 433 MHz (SPI) + Analyseur logique")
+	)
+	(lib_symbols)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

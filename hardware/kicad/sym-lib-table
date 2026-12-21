@@ -1,0 +1,3 @@
+(sym_lib_table
+  (lib (name "M7-SpectrumLab")(type "KiCad")(uri "${KIPRJMOD}/libs/M7-SpectrumLab.kicad_sym")(options "")(descr "Local project symbols"))
+)
