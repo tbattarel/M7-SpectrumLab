@@ -6,6 +6,8 @@
 #include "main.h"
 
 static void SystemClock_Config(void);
+static void Init_Leds(void);
+
 
 int main(void)
 {
@@ -16,6 +18,7 @@ int main(void)
     SystemClock_Config();
 
     /* TODO : appeler ici tes fonctions d'initialisation (GPIO, USART3 VCP, SPI, TIM...) */
+
 
     while (1)
     {
