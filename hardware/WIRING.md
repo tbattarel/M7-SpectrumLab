@@ -1,7 +1,7 @@
 # Câblage matériel — M7-SpectrumLab (`NUCLEO-H7B3ZI` sans Ethernet)
 
 Brochage vérifié sur **`UM2408`** (Table 18 — `NUCLEO-H7A3ZI-Q` / `H7B3ZI`, sans Ethernet) et **`DS13139`** (Ch. 5, tables AF).  
-Schéma KiCad correspondant : [M7-SpectrumLab.kicad_sch](file:///D:/Users/taoba/CLionProjects/STM32/M7-SpectrumLab/hardware/kicad/M7-SpectrumLab.kicad_sch) (export PDF : [M7-SpectrumLab-Blueprint.pdf](file:///D:/Users/taoba/CLionProjects/STM32/M7-SpectrumLab/hardware/M7-SpectrumLab-Blueprint.pdf)).
+Schéma KiCad correspondant : [M7-SpectrumLab.kicad_sch](kicad/M7-SpectrumLab.kicad_sch) (export PDF : [M7-SpectrumLab-Blueprint.pdf](M7-SpectrumLab-Blueprint.pdf)).
 
 ---
 
